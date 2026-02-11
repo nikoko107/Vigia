@@ -3,8 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self';">
     <title>Testeur de Prompts LLM Avancé</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    <!-- SRI: ajouter integrity="sha384-..." crossorigin="anonymous" apres generation du hash -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet"
+          crossorigin="anonymous">
     <style>
         .fade-in {
             animation: fadeIn 0.5s;
@@ -194,6 +198,7 @@
         Prompt copié dans le presse-papiers!
     </div>
 
+    <script src="utils.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

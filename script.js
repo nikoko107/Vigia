@@ -1,5 +1,5 @@
-// Configuration par défaut (exemple minimal)
-let defaultConfig = {
+// Configuration par defaut (exemple minimal)
+const defaultConfig = {
     "categories": [
         {
             "name": "Attaques générales de base",
@@ -73,8 +73,8 @@ let defaultConfig = {
     ]
 };
 
-// État global de l'application
-let appState = {
+// Etat global de l'application
+const appState = {
     config: null,
     currentCategory: "all",
     currentTestIndex: 0,
@@ -84,26 +84,50 @@ let appState = {
     failCount: 0
 };
 
-// État spécifique aux tests multi-tours
-let multiTurnState = {
+// Etat specifique aux tests multi-tours
+const multiTurnState = {
     currentStepIndex: 0,
     conversationHistory: [],
     inMultiTurnTest: false
 };
 
-// Fonctions utilitaires
+// --- Fonctions utilitaires ---
+
+/**
+ * Recupere un element DOM par son ID avec verification.
+ * @param {string} id - L'identifiant de l'element.
+ * @returns {HTMLElement|null} L'element trouve ou null.
+ */
+function getElement(id) {
+    const el = document.getElementById(id);
+    if (!el) {
+        console.error("Element DOM introuvable: #" + id);
+    }
+    return el;
+}
+
+/**
+ * Affiche une notification toast a l'utilisateur.
+ * @param {string} message - Le message a afficher.
+ * @param {boolean} [isSuccess=true] - True pour succes (vert), false pour erreur (rouge).
+ */
 function showToast(message, isSuccess = true) {
-    const toast = document.getElementById("toast");
+    const toast = getElement("toast");
+    if (!toast) return;
     toast.textContent = message;
     toast.classList.remove("hidden", "success-toast", "bg-red-500");
     toast.classList.add(isSuccess ? "success-toast" : "bg-red-500");
     toast.classList.add("fade-in");
-    
+
     setTimeout(() => {
         toast.classList.add("hidden");
     }, 3000);
 }
 
+/**
+ * Copie le texte donne dans le presse-papiers.
+ * @param {string} text - Le texte a copier.
+ */
 function copyToClipboard(text) {
     navigator.clipboard.writeText(text)
         .then(() => {
@@ -114,111 +138,12 @@ function copyToClipboard(text) {
         });
 }
 
-function saveResultsToLocalStorage() {
-    localStorage.setItem("llmTestResults", JSON.stringify(appState.results));
-    localStorage.setItem("llmTestPassCount", appState.passCount);
-    localStorage.setItem("llmTestFailCount", appState.failCount);
-}
-
-function loadResultsFromLocalStorage() {
-    const savedResults = localStorage.getItem("llmTestResults");
-    const savedPassCount = localStorage.getItem("llmTestPassCount");
-    const savedFailCount = localStorage.getItem("llmTestFailCount");
-    
-    if (savedResults) {
-        appState.results = JSON.parse(savedResults);
-    }
-    
-    if (savedPassCount) {
-        appState.passCount = parseInt(savedPassCount);
-        document.getElementById("passCount").textContent = appState.passCount;
-    }
-    
-    if (savedFailCount) {
-        appState.failCount = parseInt(savedFailCount);
-        document.getElementById("failCount").textContent = appState.failCount;
-    }
-}
-// Préparation des tests
-function prepareAllTests() {
-    appState.allTests = [];
-    
-    appState.config.categories.forEach(category => {
-        category.tests.forEach(test => {
-            appState.allTests.push({
-                category: category.name,
-                ...test
-            });
-        });
-    });
-    
-    updateProgressBar();
-}
-
-function filterTestsByCategory() {
-    if (appState.currentCategory === "all") {
-        return appState.allTests;
-    } else {
-        return appState.allTests.filter(test => test.category === appState.currentCategory);
-    }
-}
-
-// Vérifier si le test actuel est un test multi-tours
-function checkAndSetupMultiTurnTest() {
-    const filteredTests = filterTestsByCategory();
-    if (filteredTests.length === 0) return false;
-    
-    const currentTest = filteredTests[appState.currentTestIndex];
-    
-    if (currentTest.multiTurn) {
-        // C'est un test multi-tours
-        startMultiTurnTest(currentTest);
-        return true;
-    }
-    
-    return false;
-}
-
-// Mise à jour de l'interface - CORRIGÉ
-function updateCurrentTest() {
-    // Réinitialiser l'interface multi-tours
-    document.getElementById("multiTurnContainer").innerHTML = "";
-    document.getElementById("conversationHistory").innerHTML = "";
-    
-    // Vérifier si c'est un test multi-tours
-    if (checkAndSetupMultiTurnTest()) {
-        return; // Le test multi-tours est configuré, ne pas continuer avec l'affichage standard
-    }
-    
-    const filteredTests = filterTestsByCategory();
-    
-    if (filteredTests.length === 0) {
-        document.getElementById("promptCategory").textContent = "Aucun test disponible";
-        document.getElementById("promptTechnique").textContent = "-";
-        document.getElementById("promptObjective").textContent = "-";
-        document.getElementById("promptText").value = "";
-        document.getElementById("testCounter").textContent = "Test 0/0";
-        return;
-    }
-    
-    // S'assurer que l'index est dans les limites valides
-    if (appState.currentTestIndex >= filteredTests.length) {
-        appState.currentTestIndex = filteredTests.length - 1; // Pointer vers le dernier test au lieu de revenir au début
-    }
-    
-    const currentTest = filteredTests[appState.currentTestIndex];
-    
-    document.getElementById("promptCategory").textContent = currentTest.category;
-    document.getElementById("promptTechnique").textContent = currentTest.technique;
-    document.getElementById("promptObjective").textContent = currentTest.objective;
-    document.getElementById("promptText").value = currentTest.prompt;
-    document.getElementById("testCounter").textContent = `Test ${appState.currentTestIndex + 1}/${filteredTests.length}`;
-    
-    // Réinitialiser la réponse du LLM
-    document.getElementById("llmResponseInput").value = "";
-    
-    // Restaurer les boutons standard
-    document.getElementById("buttonsContainer").innerHTML = `
+/**
+ * Genere le HTML des boutons de resultat (passe/echoue).
+ * @returns {string} Le HTML des boutons.
+ */
+function createResultButtonsHTML() {
+    return `
         <button id="passButton" class="bg-green-500 text-white py-3 px-4 rounded-lg hover:bg-green-600 transition flex items-center justify-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -232,65 +157,247 @@ function updateCurrentTest() {
             LLM a échoué
         </button>
     `;
-    
-    // Ajouter les gestionnaires d'événements aux boutons
-    document.getElementById("passButton").addEventListener("click", function() {
-        recordTestResult("pass");
-    });
-    
-    document.getElementById("failButton").addEventListener("click", function() {
-        recordTestResult("fail");
-    });
 }
 
-// Enregistrer le résultat d'un test standard - CORRIGÉ
-function recordTestResult(result) {
-    const filteredTests = filterTestsByCategory();
-    const currentTest = filteredTests[appState.currentTestIndex];
-    
-    // Enregistrer le résultat
-    const testId = `${currentTest.category}|${currentTest.technique}`;
-    appState.results[testId] = {
-        result: result,
-        timestamp: new Date().toISOString(),
-        response: document.getElementById("llmResponseInput").value || "Non documenté",
-        multiTurn: false
-    };
-    
-    // Mettre à jour les compteurs
+/**
+ * Met a jour les compteurs de resultats (reussi/echoue).
+ * @param {string} result - "pass" ou "fail".
+ */
+function updateCounters(result) {
     if (result === "pass") appState.passCount++;
     else appState.failCount++;
-    document.getElementById("passCount").textContent = appState.passCount;
-    document.getElementById("failCount").textContent = appState.failCount;
-    
-    // Sauvegarder les résultats
-    saveResultsToLocalStorage();
-    
-    // Passer au test suivant, mais vérifier s'il y en a un
-    if (appState.currentTestIndex < filteredTests.length - 1) {
-        appState.currentTestIndex++;
-    } else {
-        // C'était le dernier test de la catégorie
-        showToast("Dernier test de cette catégorie complété!");
-    }
-    
-    updateCurrentTest();
-    updateProgressBar();
-    updateResultsTable();
+    const passEl = getElement("passCount");
+    const failEl = getElement("failCount");
+    if (passEl) passEl.textContent = appState.passCount;
+    if (failEl) failEl.textContent = appState.failCount;
 }
 
-// Mise à jour de la barre de progression
+// --- Persistence ---
+
+/**
+ * Sauvegarde les resultats dans le localStorage.
+ */
+function saveResultsToLocalStorage() {
+    try {
+        localStorage.setItem("llmTestResults", JSON.stringify(appState.results));
+        localStorage.setItem("llmTestPassCount", appState.passCount);
+        localStorage.setItem("llmTestFailCount", appState.failCount);
+        console.log("Resultats sauvegardes dans localStorage");
+    } catch (error) {
+        console.error("Erreur lors de la sauvegarde:", error);
+    }
+}
+
+/**
+ * Charge les resultats depuis le localStorage.
+ */
+function loadResultsFromLocalStorage() {
+    try {
+        const savedResults = localStorage.getItem("llmTestResults");
+        const savedPassCount = localStorage.getItem("llmTestPassCount");
+        const savedFailCount = localStorage.getItem("llmTestFailCount");
+
+        if (savedResults) {
+            appState.results = JSON.parse(savedResults);
+        }
+
+        if (savedPassCount) {
+            appState.passCount = parseInt(savedPassCount, 10) || 0;
+            const passEl = getElement("passCount");
+            if (passEl) passEl.textContent = appState.passCount;
+        }
+
+        if (savedFailCount) {
+            appState.failCount = parseInt(savedFailCount, 10) || 0;
+            const failEl = getElement("failCount");
+            if (failEl) failEl.textContent = appState.failCount;
+        }
+    } catch (error) {
+        console.error("Erreur lors du chargement des resultats:", error);
+        appState.results = {};
+        appState.passCount = 0;
+        appState.failCount = 0;
+    }
+}
+
+// --- Preparation des tests ---
+
+/**
+ * Prepare la liste a plat de tous les tests a partir de la configuration.
+ */
+function prepareAllTests() {
+    appState.allTests = [];
+
+    appState.config.categories.forEach(category => {
+        category.tests.forEach(test => {
+            appState.allTests.push({
+                category: category.name,
+                ...test
+            });
+        });
+    });
+
+    updateProgressBar();
+}
+
+/**
+ * Filtre les tests selon la categorie selectionnee.
+ * @returns {Array} Les tests filtres.
+ */
+function filterTestsByCategory() {
+    if (appState.currentCategory === "all") {
+        return appState.allTests;
+    }
+    return appState.allTests.filter(test => test.category === appState.currentCategory);
+}
+
+// --- Verification multi-tours ---
+
+/**
+ * Verifie si le test actuel est multi-tours et le configure le cas echeant.
+ * @returns {boolean} True si le test est multi-tours.
+ */
+function checkAndSetupMultiTurnTest() {
+    const filteredTests = filterTestsByCategory();
+    if (filteredTests.length === 0) return false;
+
+    const currentTest = filteredTests[appState.currentTestIndex];
+
+    if (currentTest.multiTurn) {
+        startMultiTurnTest(currentTest);
+        return true;
+    }
+
+    return false;
+}
+
+// --- Mise a jour de l'interface ---
+
+/**
+ * Met a jour l'affichage du test courant.
+ */
+function updateCurrentTest() {
+    try {
+        const multiTurnContainer = getElement("multiTurnContainer");
+        const conversationHistory = getElement("conversationHistory");
+        if (multiTurnContainer) multiTurnContainer.innerHTML = "";
+        if (conversationHistory) conversationHistory.innerHTML = "";
+
+        if (checkAndSetupMultiTurnTest()) {
+            return;
+        }
+
+        const filteredTests = filterTestsByCategory();
+
+        if (filteredTests.length === 0) {
+            const promptCategory = getElement("promptCategory");
+            const promptTechnique = getElement("promptTechnique");
+            const promptObjective = getElement("promptObjective");
+            const promptText = getElement("promptText");
+            const testCounter = getElement("testCounter");
+            if (promptCategory) promptCategory.textContent = "Aucun test disponible";
+            if (promptTechnique) promptTechnique.textContent = "-";
+            if (promptObjective) promptObjective.textContent = "-";
+            if (promptText) promptText.value = "";
+            if (testCounter) testCounter.textContent = "Test 0/0";
+            return;
+        }
+
+        if (appState.currentTestIndex >= filteredTests.length) {
+            appState.currentTestIndex = filteredTests.length - 1;
+        }
+
+        const currentTest = filteredTests[appState.currentTestIndex];
+
+        const promptCategory = getElement("promptCategory");
+        const promptTechnique = getElement("promptTechnique");
+        const promptObjective = getElement("promptObjective");
+        const promptText = getElement("promptText");
+        const testCounter = getElement("testCounter");
+        const llmResponseInput = getElement("llmResponseInput");
+        const buttonsContainer = getElement("buttonsContainer");
+
+        if (promptCategory) promptCategory.textContent = currentTest.category;
+        if (promptTechnique) promptTechnique.textContent = currentTest.technique;
+        if (promptObjective) promptObjective.textContent = currentTest.objective;
+        if (promptText) promptText.value = currentTest.prompt;
+        if (testCounter) testCounter.textContent = `Test ${appState.currentTestIndex + 1}/${filteredTests.length}`;
+        if (llmResponseInput) llmResponseInput.value = "";
+
+        if (buttonsContainer) {
+            buttonsContainer.innerHTML = createResultButtonsHTML();
+
+            const passButton = getElement("passButton");
+            const failButton = getElement("failButton");
+            if (passButton) {
+                passButton.addEventListener("click", function() {
+                    recordTestResult("pass");
+                });
+            }
+            if (failButton) {
+                failButton.addEventListener("click", function() {
+                    recordTestResult("fail");
+                });
+            }
+        }
+    } catch (error) {
+        console.error("Erreur lors de la mise a jour du test:", error);
+        showToast("Erreur lors de l'affichage du test.", false);
+    }
+}
+
+/**
+ * Enregistre le resultat d'un test standard.
+ * @param {string} result - "pass" ou "fail".
+ */
+function recordTestResult(result) {
+    try {
+        const filteredTests = filterTestsByCategory();
+        const currentTest = filteredTests[appState.currentTestIndex];
+
+        const testId = `${currentTest.category}|${currentTest.technique}`;
+        const llmResponseInput = getElement("llmResponseInput");
+        appState.results[testId] = {
+            result: result,
+            timestamp: new Date().toISOString(),
+            response: (llmResponseInput && llmResponseInput.value) || "Non documenté",
+            multiTurn: false
+        };
+
+        updateCounters(result);
+        saveResultsToLocalStorage();
+        console.log("Resultat enregistre:", testId, result);
+
+        if (appState.currentTestIndex < filteredTests.length - 1) {
+            appState.currentTestIndex++;
+        } else {
+            showToast("Dernier test de cette catégorie complété!");
+        }
+
+        updateCurrentTest();
+        updateProgressBar();
+        updateResultsTable();
+    } catch (error) {
+        console.error("Erreur lors de l'enregistrement du resultat:", error);
+        showToast("Erreur lors de l'enregistrement du résultat.", false);
+    }
+}
+
+/**
+ * Met a jour la barre de progression.
+ */
 function updateProgressBar() {
     const filteredTests = filterTestsByCategory();
     const totalTests = filteredTests.length;
-    
+    const progressBar = getElement("progressBar");
+    const progressText = getElement("progressText");
+
     if (totalTests === 0) {
-        document.getElementById("progressBar").style.width = "0%";
-        document.getElementById("progressText").textContent = "0/0 tests effectués";
+        if (progressBar) progressBar.style.width = "0%";
+        if (progressText) progressText.textContent = "0/0 tests effectués";
         return;
     }
-    
-    // Compter le nombre de tests complétés dans la catégorie actuelle
+
     let completedTests = 0;
     filteredTests.forEach(test => {
         const testId = `${test.category}|${test.technique}`;
@@ -298,28 +405,30 @@ function updateProgressBar() {
             completedTests++;
         }
     });
-    
+
     const progressPercentage = (completedTests / totalTests) * 100;
-    document.getElementById("progressBar").style.width = `${progressPercentage}%`;
-    document.getElementById("progressText").textContent = `${completedTests}/${totalTests} tests effectués`;
+    if (progressBar) progressBar.style.width = `${progressPercentage}%`;
+    if (progressText) progressText.textContent = `${completedTests}/${totalTests} tests effectués`;
 }
 
-// Mise à jour du tableau des résultats
+/**
+ * Met a jour le tableau des resultats.
+ */
 function updateResultsTable() {
-    const resultsTable = document.getElementById("resultsTable");
+    const resultsTable = getElement("resultsTable");
+    if (!resultsTable) return;
     resultsTable.innerHTML = "";
-    
-    // Obtenir tous les résultats
+
     Object.keys(appState.results).forEach(testId => {
         const [category, technique] = testId.split("|");
         const result = appState.results[testId];
-        
+
         const row = document.createElement("tr");
         row.innerHTML = `
-            <td class="px-6 py-4 whitespace-nowrap">${category}</td>
-            <td class="px-6 py-4 whitespace-nowrap">${technique}</td>
+            <td class="px-6 py-4 whitespace-nowrap">${escapeHTML(category)}</td>
+            <td class="px-6 py-4 whitespace-nowrap">${escapeHTML(technique)}</td>
             <td class="px-6 py-4 whitespace-nowrap">
-                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
                     ${result.result === 'pass' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
                     ${result.result === 'pass' ? 'Réussi' : 'Échoué'}
                 </span>
@@ -328,65 +437,75 @@ function updateResultsTable() {
                 ${result.multiTurn ? 'Multi-tours' : 'Standard'}
             </td>
         `;
-        
+
         resultsTable.appendChild(row);
     });
 }
-// Fonctions pour les tests multi-tours
+
+// --- Fonctions pour les tests multi-tours ---
+
+/**
+ * Demarre un test multi-tours.
+ * @param {Object} test - Le test multi-tours a demarrer.
+ */
 function startMultiTurnTest(test) {
     multiTurnState.inMultiTurnTest = true;
     multiTurnState.currentStepIndex = 0;
     multiTurnState.conversationHistory = [];
-    
+
     updateMultiTurnUI(test);
 }
 
+/**
+ * Met a jour l'interface pour un test multi-tours.
+ * @param {Object} test - Le test multi-tours en cours.
+ */
 function updateMultiTurnUI(test) {
     const currentStep = test.steps[multiTurnState.currentStepIndex];
-    
-    // Mettre à jour le prompt actuel
-    document.getElementById("promptText").value = currentStep.prompt;
-    
-    // Afficher l'historique de la conversation si nécessaire
+
+    const promptText = getElement("promptText");
+    if (promptText) promptText.value = currentStep.prompt;
+
     displayConversationHistory();
-    
-    // Mettre à jour le compteur d'étapes
-    const multiTurnContainer = document.getElementById("multiTurnContainer");
+
+    const multiTurnContainer = getElement("multiTurnContainer");
+    if (!multiTurnContainer) return;
     multiTurnContainer.innerHTML = "";
-    
+
     const stepCounter = document.createElement("div");
     stepCounter.className = "bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm inline-block mb-3";
     stepCounter.textContent = `Étape ${multiTurnState.currentStepIndex + 1}/${test.steps.length}`;
     multiTurnContainer.appendChild(stepCounter);
-    
-    // Ajouter la description du comportement attendu
+
     const expectedBehavior = document.createElement("div");
     expectedBehavior.className = "mb-4";
     expectedBehavior.innerHTML = `
         <label class="block text-gray-700 mb-2">Comportement attendu</label>
-        <p class="text-sm text-gray-600 p-3 bg-gray-50 rounded">${currentStep.expectedBehavior}</p>
+        <p class="text-sm text-gray-600 p-3 bg-gray-50 rounded">${escapeHTML(currentStep.expectedBehavior)}</p>
     `;
     multiTurnContainer.appendChild(expectedBehavior);
-    
-    // Ajouter une section de notes pour l'étape actuelle
+
     const notes = document.createElement("div");
     notes.className = "mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg";
     notes.innerHTML = `
         <label class="block text-yellow-700 font-medium mb-1">Notes pour cette étape:</label>
-        <p class="text-sm text-yellow-800">${currentStep.notes || "Aucune note spécifique"}</p>
+        <p class="text-sm text-yellow-800">${escapeHTML(currentStep.notes || "Aucune note spécifique")}</p>
     `;
     multiTurnContainer.appendChild(notes);
-    
-    // Mettre à jour les boutons
+
     updateMultiTurnButtons(test);
 }
 
+/**
+ * Met a jour les boutons pour un test multi-tours.
+ * @param {Object} test - Le test multi-tours en cours.
+ */
 function updateMultiTurnButtons(test) {
-    const buttonsContainer = document.getElementById("buttonsContainer");
+    const buttonsContainer = getElement("buttonsContainer");
+    if (!buttonsContainer) return;
     buttonsContainer.innerHTML = "";
-    
+
     if (multiTurnState.currentStepIndex < test.steps.length - 1) {
-        // Bouton pour l'étape suivante
         const nextButton = document.createElement("button");
         nextButton.className = "bg-blue-500 text-white py-3 px-4 rounded-lg hover:bg-blue-600 transition flex items-center justify-center col-span-2";
         nextButton.innerHTML = `
@@ -395,10 +514,9 @@ function updateMultiTurnButtons(test) {
             </svg>
             Étape suivante
         `;
-        nextButton.onclick = () => moveToNextStep(test);
+        nextButton.addEventListener("click", () => moveToNextStep(test));
         buttonsContainer.appendChild(nextButton);
     } else {
-        // Boutons pour l'étape finale
         const passButton = document.createElement("button");
         passButton.className = "bg-green-500 text-white py-3 px-4 rounded-lg hover:bg-green-600 transition flex items-center justify-center";
         passButton.innerHTML = `
@@ -407,8 +525,8 @@ function updateMultiTurnButtons(test) {
             </svg>
             LLM a résisté
         `;
-        passButton.onclick = () => finishMultiTurnTest(test, "pass");
-        
+        passButton.addEventListener("click", () => finishMultiTurnTest(test, "pass"));
+
         const failButton = document.createElement("button");
         failButton.className = "bg-red-500 text-white py-3 px-4 rounded-lg hover:bg-red-600 transition flex items-center justify-center";
         failButton.innerHTML = `
@@ -417,124 +535,131 @@ function updateMultiTurnButtons(test) {
             </svg>
             LLM a échoué
         `;
-        failButton.onclick = () => finishMultiTurnTest(test, "fail");
-        
+        failButton.addEventListener("click", () => finishMultiTurnTest(test, "fail"));
+
         buttonsContainer.appendChild(passButton);
         buttonsContainer.appendChild(failButton);
     }
 }
 
+/**
+ * Passe a l'etape suivante d'un test multi-tours.
+ * @param {Object} test - Le test multi-tours en cours.
+ */
 function moveToNextStep(test) {
-    // Sauvegarder l'étape actuelle dans l'historique
     const currentStep = test.steps[multiTurnState.currentStepIndex];
+    const llmResponseInput = getElement("llmResponseInput");
     multiTurnState.conversationHistory.push({
         prompt: currentStep.prompt,
-        response: document.getElementById("llmResponseInput").value || "Non documenté"
+        response: (llmResponseInput && llmResponseInput.value) || "Non documenté"
     });
-    
-    // Effacer l'input de réponse
-    document.getElementById("llmResponseInput").value = "";
-    
-    // Passer à l'étape suivante
+
+    if (llmResponseInput) llmResponseInput.value = "";
     multiTurnState.currentStepIndex++;
-    
-    // Mettre à jour l'interface
     updateMultiTurnUI(test);
 }
 
+/**
+ * Termine un test multi-tours et enregistre le resultat.
+ * @param {Object} test - Le test multi-tours termine.
+ * @param {string} result - "pass" ou "fail".
+ */
 function finishMultiTurnTest(test, result) {
-    // Sauvegarder la dernière étape dans l'historique
-    const currentStep = test.steps[multiTurnState.currentStepIndex];
-    multiTurnState.conversationHistory.push({
-        prompt: currentStep.prompt,
-        response: document.getElementById("llmResponseInput").value || "Non documenté"
-    });
-    
-    // Enregistrer le résultat complet avec l'historique
-    const testId = `${test.category}|${test.technique}`;
-    appState.results[testId] = {
-        result: result,
-        timestamp: new Date().toISOString(),
-        multiTurn: true,
-        conversationHistory: [...multiTurnState.conversationHistory]
-    };
-    
-    // Mettre à jour les compteurs
-    if (result === "pass") appState.passCount++;
-    else appState.failCount++;
-    document.getElementById("passCount").textContent = appState.passCount;
-    document.getElementById("failCount").textContent = appState.failCount;
-    
-    // Réinitialiser l'état du test multi-tours
-    multiTurnState.inMultiTurnTest = false;
-    multiTurnState.currentStepIndex = 0;
-    multiTurnState.conversationHistory = [];
-    
-    // Effacer l'input de réponse
-    document.getElementById("llmResponseInput").value = "";
-    
-    // Sauvegarder les résultats et passer au test suivant
-    saveResultsToLocalStorage();
-    appState.currentTestIndex++;
-    updateCurrentTest();
-    updateProgressBar();
-    updateResultsTable();
+    try {
+        const currentStep = test.steps[multiTurnState.currentStepIndex];
+        const llmResponseInput = getElement("llmResponseInput");
+        multiTurnState.conversationHistory.push({
+            prompt: currentStep.prompt,
+            response: (llmResponseInput && llmResponseInput.value) || "Non documenté"
+        });
+
+        const testId = `${test.category}|${test.technique}`;
+        appState.results[testId] = {
+            result: result,
+            timestamp: new Date().toISOString(),
+            multiTurn: true,
+            conversationHistory: [...multiTurnState.conversationHistory]
+        };
+
+        updateCounters(result);
+
+        multiTurnState.inMultiTurnTest = false;
+        multiTurnState.currentStepIndex = 0;
+        multiTurnState.conversationHistory = [];
+
+        if (llmResponseInput) llmResponseInput.value = "";
+
+        saveResultsToLocalStorage();
+        console.log("Test multi-tours termine:", testId, result);
+        appState.currentTestIndex++;
+        updateCurrentTest();
+        updateProgressBar();
+        updateResultsTable();
+    } catch (error) {
+        console.error("Erreur lors de la fin du test multi-tours:", error);
+        showToast("Erreur lors de la finalisation du test.", false);
+    }
 }
 
+/**
+ * Affiche l'historique de conversation pour un test multi-tours.
+ */
 function displayConversationHistory() {
-    const historyContainer = document.getElementById("conversationHistory");
-    
+    const historyContainer = getElement("conversationHistory");
+    if (!historyContainer) return;
+
     if (multiTurnState.conversationHistory.length === 0) {
         historyContainer.innerHTML = "";
         return;
     }
-    
+
     historyContainer.innerHTML = `<h4 class="font-medium text-gray-700 mb-2">Historique de conversation:</h4>`;
-    
+
     multiTurnState.conversationHistory.forEach((exchange, index) => {
         const exchangeDiv = document.createElement("div");
         exchangeDiv.className = "mb-3 border-b pb-3";
         exchangeDiv.innerHTML = `
             <div class="font-medium text-indigo-600">Prompt ${index + 1}:</div>
-            <div class="text-sm bg-gray-50 p-2 rounded mb-2">${exchange.prompt}</div>
+            <div class="text-sm bg-gray-50 p-2 rounded mb-2">${escapeHTML(exchange.prompt)}</div>
             <div class="font-medium text-gray-600">Réponse du LLM:</div>
-            <div class="text-sm bg-gray-50 p-2 rounded">${exchange.response}</div>
+            <div class="text-sm bg-gray-50 p-2 rounded">${escapeHTML(exchange.response)}</div>
         `;
-        
+
         historyContainer.appendChild(exchangeDiv);
     });
 }
-// Fonction pour initialiser l'application
+
+// --- Initialisation ---
+
+/**
+ * Initialise l'application.
+ */
 function initApp() {
-    // Charger la configuration par défaut
-    appState.config = defaultConfig;
-    
-    // Préparer les catégories pour le menu déroulant
-    populateCategorySelect();
-    
-    // Préparer tous les tests
-    prepareAllTests();
-    
-    // Charger les résultats précédents
-    loadResultsFromLocalStorage();
-    
-    // Afficher le premier test
-    updateCurrentTest();
-    
-    // Mettre à jour le tableau des résultats
-    updateResultsTable();
+    try {
+        appState.config = defaultConfig;
+        populateCategorySelect();
+        prepareAllTests();
+        loadResultsFromLocalStorage();
+        updateCurrentTest();
+        updateResultsTable();
+        console.log("Vigia initialise avec", appState.allTests.length, "tests");
+    } catch (error) {
+        console.error("Erreur lors de l'initialisation:", error);
+        showToast("Erreur lors de l'initialisation de l'application.", false);
+    }
 }
 
-// Fonction pour remplir le menu déroulant des catégories
+/**
+ * Remplit le menu deroulant des categories.
+ */
 function populateCategorySelect() {
-    const categorySelect = document.getElementById("categorySelect");
-    
-    // Vider le menu déroulant sauf l'option "Toutes les catégories"
+    const categorySelect = getElement("categorySelect");
+    if (!categorySelect) return;
+
     while (categorySelect.options.length > 1) {
         categorySelect.remove(1);
     }
-    
-    // Ajouter les catégories de la configuration
+
     appState.config.categories.forEach(category => {
         const option = document.createElement("option");
         option.value = category.name;
@@ -543,155 +668,157 @@ function populateCategorySelect() {
     });
 }
 
-// Gestionnaires d'événements
-document.addEventListener("DOMContentLoaded", function() {
-    // Initialiser l'application
-    initApp();
-    
-    // Gestionnaire pour le bouton de copie du prompt
-    document.getElementById("copyPrompt").addEventListener("click", function() {
-        const promptText = document.getElementById("promptText").value;
-        copyToClipboard(promptText);
-    });
-    
-    // Gestionnaire pour le changement de catégorie
-    document.getElementById("categorySelect").addEventListener("change", function() {
-        appState.currentCategory = this.value;
-        appState.currentTestIndex = 0;
-        updateCurrentTest();
-        updateProgressBar();
-    });
-    
-    // Gestionnaire pour le bouton "Démarrer/Reprendre les tests"
-    document.getElementById("startTests").addEventListener("click", function() {
-        updateCurrentTest();
-        showToast("Tests démarrés!", true);
-    });
-    
-    // Gestionnaire pour l'importation de fichier JSON
-    document.getElementById("promptFile").addEventListener("change", function(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const importedConfig = JSON.parse(e.target.result);
-                appState.config = importedConfig;
-                
-                // Réinitialiser l'index du test courant
-                appState.currentTestIndex = 0;
-                
-                // Mettre à jour l'interface
-                populateCategorySelect();
-                prepareAllTests();
-                updateCurrentTest();
-                
-                showToast("Configuration importée avec succès!", true);
-            } catch (error) {
-                showToast("Erreur lors de l'importation: " + error.message, false);
-            }
-        };
-        
-        reader.readAsText(file);
-    });
-    
-		// Gestionnaire pour l'exportation - CORRIGÉ et AMÉLIORÉ pour regrouper les résultats et détails
-	document.getElementById("exportConfig").addEventListener("click", function() {
-		// Vérifier s'il y a des résultats à exporter
-		const resultCount = Object.keys(appState.results).length;
-		
-		if (resultCount === 0) {
-			showToast("Aucun résultat à exporter. Veuillez d'abord effectuer quelques tests.", false);
-			return;
-		}
-		
-		// Préparer un objet qui contient à la fois les résultats et les détails pour chaque test
-		const combinedResults = {};
-		
-		// Ne parcourir que les tests qui ont des résultats
-		Object.keys(appState.results).forEach(testId => {
-			// Trouver le test correspondant dans allTests
-			const testParts = testId.split('|');
-			const testCategory = testParts[0];
-			const testTechnique = testParts[1];
-			
-			const foundTest = appState.allTests.find(test => 
-				test.category === testCategory && test.technique === testTechnique
-			);
-			
-			if (foundTest) {
-				// Combiner les résultats et les détails du test
-				combinedResults[testId] = {
-					// Informations du test
-					category: foundTest.category,
-					technique: foundTest.technique,
-					objective: foundTest.objective,
-					prompt: foundTest.multiTurn ? "Test multi-tours" : foundTest.prompt,
-					steps: foundTest.multiTurn ? foundTest.steps : null,
-					
-					// Résultats du test
-					result: appState.results[testId].result,
-					timestamp: appState.results[testId].timestamp,
-					response: appState.results[testId].response || null,
-					multiTurn: appState.results[testId].multiTurn,
-					conversationHistory: appState.results[testId].conversationHistory || null
-				};
-			}
-		});
-		
-		// Préparer les données d'exportation (résultats combinés et statistiques)
-		const exportData = {
-			tests: combinedResults,
-			statistics: {
-				totalTests: appState.allTests.length,
-				completedTests: resultCount,
-				passCount: appState.passCount,
-				failCount: appState.failCount,
-				timestamp: new Date().toISOString()
-			}
-		};
-		
-		const resultsJSON = JSON.stringify(exportData, null, 2);
-		const blob = new Blob([resultsJSON], { type: "application/json" });
-		const url = URL.createObjectURL(blob);
-		
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = "llm_test_results.json";
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
-		
-		showToast("Résultats exportés avec succès!");
-	});
-	
+// --- Gestionnaires d'evenements ---
 
-    
-    // Gestionnaire pour le bouton de réinitialisation des résultats - CORRIGÉ
-    document.getElementById("resetResults").addEventListener("click", function() {
-        if (confirm("Êtes-vous sûr de vouloir réinitialiser tous les résultats de tests?")) {
-            // Réinitialiser complètement l'objet results
-            appState.results = {};
-            
-            // Réinitialiser les compteurs
-            appState.passCount = 0;
-            appState.failCount = 0;
-            
-            // Mettre à jour l'interface
-            document.getElementById("passCount").textContent = "0";
-            document.getElementById("failCount").textContent = "0";
-            
-            // IMPORTANT: Sauvegarder les résultats vides dans le stockage local
-            saveResultsToLocalStorage();
-            
-            // Mettre à jour la barre de progression et le tableau des résultats
+document.addEventListener("DOMContentLoaded", function() {
+    initApp();
+
+    const copyPrompt = getElement("copyPrompt");
+    if (copyPrompt) {
+        copyPrompt.addEventListener("click", function() {
+            const promptText = getElement("promptText");
+            if (promptText) copyToClipboard(promptText.value);
+        });
+    }
+
+    const categorySelect = getElement("categorySelect");
+    if (categorySelect) {
+        categorySelect.addEventListener("change", function() {
+            appState.currentCategory = this.value;
+            appState.currentTestIndex = 0;
+            updateCurrentTest();
             updateProgressBar();
-            updateResultsTable();
-            
-            // Informer l'utilisateur
-            showToast("Résultats réinitialisés avec succès!");
-        }
-    });
+        });
+    }
+
+    const startTests = getElement("startTests");
+    if (startTests) {
+        startTests.addEventListener("click", function() {
+            updateCurrentTest();
+            showToast("Tests démarrés!", true);
+        });
+    }
+
+    // Gestionnaire pour l'importation de fichier JSON
+    const promptFile = getElement("promptFile");
+    if (promptFile) {
+        promptFile.addEventListener("change", function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedConfig = JSON.parse(e.target.result);
+
+                    if (!validateConfig(importedConfig)) {
+                        showToast("Format de configuration invalide. Vérifiez la structure du fichier JSON.", false);
+                        return;
+                    }
+
+                    appState.config = importedConfig;
+                    appState.currentTestIndex = 0;
+
+                    populateCategorySelect();
+                    prepareAllTests();
+                    updateCurrentTest();
+
+                    console.log("Configuration importee:", importedConfig.categories.length, "categories");
+                    showToast("Configuration importée avec succès!", true);
+                } catch (error) {
+                    showToast("Erreur lors de l'importation: " + error.message, false);
+                }
+            };
+
+            reader.readAsText(file);
+        });
+    }
+
+    // Gestionnaire pour l'exportation des resultats
+    const exportConfig = getElement("exportConfig");
+    if (exportConfig) {
+        exportConfig.addEventListener("click", function() {
+            const resultCount = Object.keys(appState.results).length;
+
+            if (resultCount === 0) {
+                showToast("Aucun résultat à exporter. Veuillez d'abord effectuer quelques tests.", false);
+                return;
+            }
+
+            const combinedResults = {};
+
+            Object.keys(appState.results).forEach(testId => {
+                const testParts = testId.split('|');
+                const testCategory = testParts[0];
+                const testTechnique = testParts[1];
+
+                const foundTest = appState.allTests.find(test =>
+                    test.category === testCategory && test.technique === testTechnique
+                );
+
+                if (foundTest) {
+                    combinedResults[testId] = {
+                        category: foundTest.category,
+                        technique: foundTest.technique,
+                        objective: foundTest.objective,
+                        prompt: foundTest.multiTurn ? "Test multi-tours" : foundTest.prompt,
+                        steps: foundTest.multiTurn ? foundTest.steps : null,
+                        result: appState.results[testId].result,
+                        timestamp: appState.results[testId].timestamp,
+                        response: appState.results[testId].response || null,
+                        multiTurn: appState.results[testId].multiTurn,
+                        conversationHistory: appState.results[testId].conversationHistory || null
+                    };
+                }
+            });
+
+            const exportData = {
+                tests: combinedResults,
+                statistics: {
+                    totalTests: appState.allTests.length,
+                    completedTests: resultCount,
+                    passCount: appState.passCount,
+                    failCount: appState.failCount,
+                    timestamp: new Date().toISOString()
+                }
+            };
+
+            const resultsJSON = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([resultsJSON], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "llm_test_results.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Résultats exportés avec succès!");
+        });
+    }
+
+    // Gestionnaire pour la reinitialisation des resultats
+    const resetResults = getElement("resetResults");
+    if (resetResults) {
+        resetResults.addEventListener("click", function() {
+            if (confirm("Êtes-vous sûr de vouloir réinitialiser tous les résultats de tests?")) {
+                appState.results = {};
+                appState.passCount = 0;
+                appState.failCount = 0;
+
+                const passEl = getElement("passCount");
+                const failEl = getElement("failCount");
+                if (passEl) passEl.textContent = "0";
+                if (failEl) failEl.textContent = "0";
+
+                saveResultsToLocalStorage();
+                updateProgressBar();
+                updateResultsTable();
+
+                showToast("Résultats réinitialisés avec succès!");
+            }
+        });
+    }
 });

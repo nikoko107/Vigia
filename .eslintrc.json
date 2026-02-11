@@ -1,0 +1,54 @@
+{
+    "env": {
+        "browser": true,
+        "es6": true,
+        "jest": true
+    },
+    "parserOptions": {
+        "ecmaVersion": 2020
+    },
+    "rules": {
+        "no-unused-vars": "warn",
+        "no-undef": "error",
+        "eqeqeq": "warn",
+        "no-var": "warn",
+        "prefer-const": "warn",
+        "no-eval": "error",
+        "no-implied-eval": "error"
+    },
+    "overrides": [
+        {
+            "files": ["utils.js"],
+            "env": { "node": true }
+        }
+    ],
+    "globals": {
+        "escapeHTML": "readonly",
+        "validateConfig": "readonly",
+        "getElement": "readonly",
+        "showToast": "readonly",
+        "copyToClipboard": "readonly",
+        "createResultButtonsHTML": "readonly",
+        "updateCounters": "readonly",
+        "saveResultsToLocalStorage": "readonly",
+        "loadResultsFromLocalStorage": "readonly",
+        "prepareAllTests": "readonly",
+        "filterTestsByCategory": "readonly",
+        "checkAndSetupMultiTurnTest": "readonly",
+        "updateCurrentTest": "readonly",
+        "recordTestResult": "readonly",
+        "updateProgressBar": "readonly",
+        "updateResultsTable": "readonly",
+        "startMultiTurnTest": "readonly",
+        "updateMultiTurnUI": "readonly",
+        "updateMultiTurnButtons": "readonly",
+        "moveToNextStep": "readonly",
+        "finishMultiTurnTest": "readonly",
+        "displayConversationHistory": "readonly",
+        "initApp": "readonly",
+        "populateCategorySelect": "readonly",
+        "defaultConfig": "readonly",
+        "appState": "readonly",
+        "multiTurnState": "readonly"
+    }
+}
